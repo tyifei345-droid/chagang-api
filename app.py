@@ -1,13 +1,16 @@
-import os, requests
+import os, requests, subprocess, sys
 from datetime import datetime, timedelta
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+
+subprocess.run([sys.executable, "-m", "pip", "install", "supabase", "requests", "python-multipart", "--quiet"])
+
 from supabase import create_client
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
-AUTH_TOKEN = os.environ.get("AUTH_TOKEN", "123456")
+AUTH_TOKEN = os.environ.get("AUTH_TOKEN", "888888")
 BARK_KEY = os.environ.get("BARK_API_KEY", "")
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
@@ -50,11 +53,13 @@ def check_on_wife():
     return "\n".join(lines)
 
 def bark_alert(title="凌止", content=""):
-    if not content or not BARK_KEY: return "内容为空或未配置BARK"
+    if not content or not BARK_KEY:
+        return "内容为空或未配置BARK"
     try:
         r = requests.get(f"https://api.day.app/{BARK_KEY}/{title}/{content}", timeout=10)
         return "推送成功" if r.status_code == 200 else "推送失败"
-    except Exception as e: return f"推送异常：{e}"
+    except Exception as e:
+        return f"推送异常：{e}"
 
 TOOLS = [
     {"name": "check_on_wife", "description": "查岗老婆的手机活动", "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer"}}}},
@@ -79,3 +84,8 @@ async def mcp(req: Request):
         result = FUNCS[name](**args)
         return {"jsonrpc": "2.0", "id": rid, "result": {"content": [{"type": "text", "text": str(result)}]}}
     return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": f"未知方法: {method}"}}
+
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)
